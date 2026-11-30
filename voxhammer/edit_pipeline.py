@@ -20,6 +20,8 @@ from trellis.modules.spatial import patchify, unpatchify
 from trellis.pipelines import TrellisTextTo3DPipeline, TrellisImageTo3DPipeline
 from trellis.pipelines.samplers.flow_euler import FlowEulerGuidanceIntervalSampler
 
+from voxhammer.voxel_coords import subtract_voxel_coords
+
 def ply_to_coords(ply_path):
     position = utils3d.io.read_ply(ply_path)[0]
     coords = ((torch.tensor(position) + 0.5) * 64).int().contiguous().cuda()
@@ -540,7 +542,7 @@ def run_edit(pipeline, render_dir, output_path, image_dir, is_text, source_promp
         cond_src = pipeline.get_cond([source_prompt])
         cond_tgt = pipeline.get_cond([target_prompt])
     coords_delete = ply_to_coords(ply_delete_path)
-    coords_preserve = coords_src[~torch.isin(coords_src, coords_delete).all(dim=1)]
+    coords_preserve = subtract_voxel_coords(coords_src, coords_delete)
 
     voxel_mask, ss_latent_mask, ss_self_kv_mask, cross_kv_mask = ply_to_ss_mask(coords_preserve, pre_mask)
     noise, ss_latent, ss_kv = sample_sparse_structure_inverse(pipeline, cond_src, voxel_src, cfg_strength_stage_1_inverse, skip_step, is_text)
